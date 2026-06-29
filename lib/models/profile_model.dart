@@ -5,6 +5,9 @@ class Profile {
   final String? title;
   final String? noTelp;
   final String? emailPesan;
+  final String? lokasi;
+  final String? deskripsi;
+  final String? birthdate;
 
   Profile({
     required this.id,
@@ -13,6 +16,9 @@ class Profile {
     this.title,
     this.noTelp,
     this.emailPesan,
+    this.lokasi,
+    this.deskripsi,
+    this.birthdate,
   });
 
   factory Profile.fromJson(Map<String, dynamic> json) {
@@ -23,6 +29,9 @@ class Profile {
       title: json['title'],
       noTelp: json['no_telp'],
       emailPesan: json['email_pesan'],
+      lokasi: json['lokasi'],
+      deskripsi: json['deskripsi'],
+      birthdate: json['birthdate'],
     );
   }
 
@@ -34,6 +43,9 @@ class Profile {
       'title': title,
       'no_telp': noTelp,
       'email_pesan': emailPesan,
+      'lokasi': lokasi,
+      'deskripsi': deskripsi,
+      'birthdate': birthdate,
     };
   }
 }

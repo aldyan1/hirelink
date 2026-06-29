@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../utils/notification_helper.dart';
 import 'detail_pelamar_screen.dart';
 
 class PesanScreen extends StatefulWidget {
@@ -46,13 +48,12 @@ class _PesanScreenState extends State<PesanScreen> {
       // Ambil user_id pelamar
       final userIdPelamar = widget.pelamar['user_id'];
 
-      // Kirim ke tabel notifikasi dengan user_id
-      await Supabase.instance.client.from('notifikasi').insert({
-        'judul': _judulController.text.trim(),
-        'isi': _isiController.text.trim(),
-        'gambar_url': gambarUrl,
-        'user_id': userIdPelamar, // hanya untuk user terkait
-      });
+      await NotificationHelper.sendToPelamar(
+        judul: _judulController.text.trim(),
+        isi: _isiController.text.trim(),
+        pelamarUserId: userIdPelamar.toString(),
+        gambarUrl: gambarUrl.isNotEmpty ? gambarUrl : null,
+      );
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

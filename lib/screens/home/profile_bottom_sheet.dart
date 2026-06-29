@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 
 import '../../main.dart';
 import '../../models/profile_model.dart';
@@ -26,6 +27,9 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _noTelpController = TextEditingController();
   final TextEditingController _emailPesanController = TextEditingController();
+  final TextEditingController _lokasiController = TextEditingController();
+  final TextEditingController _deskripsiController = TextEditingController();
+  final TextEditingController _birthdateController = TextEditingController();
 
   XFile? _selectedImage;
   Uint8List? _webImageBytes;
@@ -46,6 +50,9 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
         _titleController.text = _profile?.title ?? '';
         _noTelpController.text = _profile?.noTelp ?? '';
         _emailPesanController.text = _profile?.emailPesan ?? '';
+        _lokasiController.text = _profile?.lokasi ?? '';
+        _deskripsiController.text = _profile?.deskripsi ?? '';
+        _birthdateController.text = _profile?.birthdate ?? '';
       }
     } catch (e) {
       Get.snackbar('Error', 'Gagal memuat profil: $e',
@@ -100,6 +107,9 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
         title: _titleController.text,
         noTelp: _noTelpController.text,
         emailPesan: _emailPesanController.text,
+        lokasi: _lokasiController.text,
+        deskripsi: _deskripsiController.text,
+        birthdate: _birthdateController.text,
       );
 
       if (mounted) {
@@ -120,7 +130,28 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
     _titleController.dispose();
     _noTelpController.dispose();
     _emailPesanController.dispose();
+    _lokasiController.dispose();
+    _deskripsiController.dispose();
+    _birthdateController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickBirthdate() async {
+    DateTime initialDate = DateTime(2000);
+    if (_birthdateController.text.isNotEmpty) {
+      initialDate = DateTime.tryParse(_birthdateController.text) ?? initialDate;
+    }
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: DateTime(1950),
+      lastDate: DateTime.now(),
+    );
+
+    if (picked != null) {
+      _birthdateController.text = DateFormat('yyyy-MM-dd').format(picked);
+    }
   }
 
   @override
@@ -136,68 +167,77 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
     }
 
     return Container(
-      constraints: const BoxConstraints(maxHeight: 620),
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.86),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
       child: _isLoading
           ? const Center(child: CircularProgressIndicator(color: Colors.blue))
           : SafeArea(
               child: SingleChildScrollView(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        IconButton(
-                          icon: const Icon(Icons.close, color: Colors.black),
-                          onPressed: () => Navigator.pop(context),
-                        ),
-                        const Spacer(),
                         const Text(
                           'Edit Profil',
                           style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF1565C0), // biru
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
                           ),
                         ),
                         const Spacer(),
-                        const SizedBox(width: 48),
+                        IconButton(
+                          icon: const Icon(Icons.close, color: Colors.black54),
+                          onPressed: () => Navigator.pop(context),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 16),
-                    GestureDetector(
-                      onTap: _pickAvatar,
-                      child: CircleAvatar(
-                        radius: 50,
-                        backgroundImage: avatarPreview,
-                        backgroundColor: Colors.grey[300],
-                        child: avatarPreview == null
-                            ? const Icon(Icons.person,
-                                size: 50, color: Colors.black54)
-                            : null,
+                    Center(
+                      child: GestureDetector(
+                        onTap: _pickAvatar,
+                        child: CircleAvatar(
+                          radius: 44,
+                          backgroundImage: avatarPreview,
+                          backgroundColor: const Color(0xFFE8F0FF),
+                          child: avatarPreview == null
+                              ? const Icon(Icons.person,
+                                  size: 44, color: Color(0xFF1565C0))
+                              : null,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 8),
-                    TextButton.icon(
-                      onPressed: _pickAvatar,
-                      icon: const Icon(Icons.camera_alt_outlined,
-                          color: Color(0xFF1565C0)),
-                      label: const Text(
-                        'Ganti Foto Profil',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFF1565C0),
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: _pickAvatar,
+                        icon: const Icon(Icons.camera_alt_outlined,
+                            color: Color(0xFF1565C0)),
+                        label: const Text(
+                          'Ganti Foto Profil',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1565C0),
+                          ),
                         ),
                       ),
                     ),
                     const SizedBox(height: 16),
 
-                    _buildInput(_usernameController, 'Username'),
+                    _buildInput(_usernameController, 'Username / Nama Lengkap'),
                     const SizedBox(height: 14),
-                    _buildInput(_titleController, 'Title'),
+                    _buildInput(_titleController, 'Title (Contoh: Flutter Developer)'),
+                    const SizedBox(height: 14),
+                    _buildDateInput(_birthdateController, 'Tanggal Lahir'),
+                    const SizedBox(height: 14),
+                    _buildInput(_lokasiController, 'Lokasi (Contoh: Surakarta, Jawa Tengah)'),
+                    const SizedBox(height: 14),
+                    _buildInput(_deskripsiController, 'Tentang Saya (Deskripsi Diri)', maxLines: 3),
                     const SizedBox(height: 14),
                     _buildInput(_noTelpController, 'No. Telepon'),
                     const SizedBox(height: 14),
@@ -206,22 +246,18 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
 
                     SizedBox(
                       width: double.infinity,
-                      child: ElevatedButton.icon(
+                      height: 44,
+                      child: ElevatedButton(
                         onPressed: _updateProfile,
-                        icon: const Icon(Icons.save),
-                        label: const Text(
-                          'Simpan Perubahan',
-                          style: TextStyle(fontSize: 16),
-                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF1565C0),
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                          elevation: 4,
+                          elevation: 0,
                         ),
+                        child: const Text('Simpan', style: TextStyle(fontWeight: FontWeight.bold)),
                       ),
                     ),
                   ],
@@ -231,24 +267,80 @@ class _ProfileBottomSheetState extends State<ProfileBottomSheet> {
     );
   }
 
-  Widget _buildInput(TextEditingController controller, String label) {
-    return TextField(
-      controller: controller,
-      style: const TextStyle(color: Colors.black),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(
-          color: Color(0xFF1565C0),
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
+  Widget _buildInput(TextEditingController controller, String label, {int maxLines = 1}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _fieldLabel(label),
+        TextField(
+          controller: controller,
+          maxLines: maxLines,
+          style: const TextStyle(color: Colors.black87, fontSize: 13),
+          decoration: InputDecoration(
+            hintText: label,
+            hintStyle: const TextStyle(color: Colors.black38, fontSize: 13),
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: Color(0xFF1565C0), width: 1.5),
+            ),
+          ),
         ),
-        filled: true,
-        fillColor: Colors.grey[100],
-        contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-        focusedBorder: const OutlineInputBorder(
-          borderSide: BorderSide(color: Color(0xFF1565C0), width: 1.5),
+      ],
+    );
+  }
+
+  Widget _buildDateInput(TextEditingController controller, String label) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _fieldLabel(label),
+        TextField(
+          controller: controller,
+          readOnly: true,
+          onTap: _pickBirthdate,
+          style: const TextStyle(color: Colors.black87, fontSize: 13),
+          decoration: InputDecoration(
+            hintText: 'Pilih tanggal lahir',
+            hintStyle: const TextStyle(color: Colors.black38, fontSize: 13),
+            suffixIcon: const Icon(Icons.calendar_today_outlined, color: Color(0xFF1565C0), size: 20),
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: Color(0xFF1565C0), width: 1.5),
+            ),
+          ),
         ),
+      ],
+    );
+  }
+
+  Widget _fieldLabel(String label) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(
+        label,
+        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black87),
       ),
     );
   }

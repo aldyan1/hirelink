@@ -5,6 +5,10 @@ class Experience {
   final String jabatan;
   final String wilayah;
   final String profileId;
+  final String? deskripsi;
+  final bool isCurrent;
+  final String? tanggalMulai;
+  final String? tanggalSelesai;
 
   Experience({
     required this.id,
@@ -13,6 +17,10 @@ class Experience {
     required this.jabatan,
     required this.wilayah,
     required this.profileId,
+    this.deskripsi,
+    this.isCurrent = false,
+    this.tanggalMulai,
+    this.tanggalSelesai,
   });
 
   factory Experience.fromJson(Map<String, dynamic> json) {
@@ -23,6 +31,10 @@ class Experience {
       jabatan: json['jabatan'] as String,
       wilayah: json['wilayah'] as String,
       profileId: json['profile_id'] as String,
+      deskripsi: json['deskripsi'] as String?,
+      isCurrent: json['is_current'] as bool? ?? false,
+      tanggalMulai: json['tanggal_mulai'] as String?,
+      tanggalSelesai: json['tanggal_selesai'] as String?,
     );
   }
 
@@ -34,6 +46,10 @@ class Experience {
       'jabatan': jabatan,
       'wilayah': wilayah,
       'profile_id': profileId,
+      'deskripsi': deskripsi,
+      'is_current': isCurrent,
+      'tanggal_mulai': tanggalMulai,
+      'tanggal_selesai': tanggalSelesai,
     };
   }
 }

@@ -1,5 +1,4 @@
 // lib/utils/constants.dart
 
-// GANTI DENGAN URL DAN ANON KEY DARI PROYEK SUPABASE ANDA
-const String supabaseUrl = 'https://itrpmenjinbmvokaifqi.supabase.co';
-const String supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml0cnBtZW5qaW5ibXZva2FpZnFpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTExMjc2NzUsImV4cCI6MjA2NjcwMzY3NX0.0rI08O8wOTBk2V9_zsHzzmVXORb82jXzJr_maQiAzEk';
+const String supabaseUrl = 'https://ekypjlfvfoowbljeexqf.supabase.co';
+const String supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVreXBqbGZ2Zm9vd2JsamVleHFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI0MjMxMzQsImV4cCI6MjA5Nzk5OTEzNH0.uYKDTP1Y0nTLbWtW59aourJG-UXndu34cqn-5wCkAD4';

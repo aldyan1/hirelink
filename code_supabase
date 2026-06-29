@@ -1,0 +1,388 @@
+-- ============================================================
+--  HireLink — Supabase SQL Schema (Idempotent / Safe to re-run)
+--  Jalankan di: Supabase Dashboard → SQL Editor → New Query → Run
+--  Aman dijalankan berulang kali tanpa error duplikat.
+-- ============================================================
+
+
+-- ============================================================
+-- 0. EXTENSIONS
+-- ============================================================
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+
+-- ============================================================
+-- 1. TABLES
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS public.profiles (
+  id           UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  username     TEXT NOT NULL,
+  email        TEXT,
+  avatar_url   TEXT,
+  title        TEXT,
+  no_telp      TEXT,
+  email_pesan  TEXT,
+  birthdate    DATE,
+  phone        TEXT,
+  created_at   TIMESTAMPTZ DEFAULT NOW(),
+  updated_at   TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.kategori (
+  id         UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  nama       TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.loker (
+  id          UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id     UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  jabatan     TEXT NOT NULL,
+  tempat      TEXT NOT NULL,
+  tipe        TEXT CHECK (tipe IN ('onsite', 'remote')) NOT NULL,
+  kategori_id UUID REFERENCES public.kategori(id) ON DELETE SET NULL,
+  detail      TEXT,
+  gaji        TEXT,
+  wilayah     TEXT,
+  deskripsi   TEXT,
+  gambar      TEXT,
+  created_at  TIMESTAMPTZ DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.experience (
+  id         UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  profile_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  jabatan    TEXT NOT NULL,
+  tempat     TEXT NOT NULL,
+  wilayah    TEXT NOT NULL,
+  waktu      TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.education (
+  id          UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  profile_id  UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  jurusan     TEXT NOT NULL,
+  nama_tempat TEXT NOT NULL,
+  waktu       TEXT NOT NULL,
+  created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.pelamar (
+  id            UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id       UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  loker_id      UUID NOT NULL REFERENCES public.loker(id) ON DELETE CASCADE,
+  nama          TEXT NOT NULL,
+  tanggal_lahir DATE NOT NULL,
+  portofolio    TEXT[],
+  resume        TEXT[],
+  status        TEXT DEFAULT 'menunggu'
+                  CHECK (status IN ('menunggu', 'reviewed', 'interview', 'diterima', 'ditolak')),
+  avatar_url    TEXT,
+  username      TEXT,
+  title         TEXT,
+  no_telp       TEXT,
+  email_pesan   TEXT,
+  experience    JSONB DEFAULT '[]'::JSONB,
+  education     JSONB DEFAULT '[]'::JSONB,
+  created_at    TIMESTAMPTZ DEFAULT NOW(),
+  updated_at    TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.notifikasi (
+  id         UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  judul      TEXT NOT NULL,
+  isi        TEXT NOT NULL,
+  gambar_url TEXT,
+  user_id    UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+  admin_only BOOLEAN DEFAULT false,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.perusahaan (
+  id         UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id    UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  nama       TEXT NOT NULL,
+  website    TEXT,
+  industri   TEXT NOT NULL,
+  lokasi     TEXT NOT NULL,
+  deskripsi  TEXT,
+  logo_url   TEXT,
+  status     TEXT DEFAULT 'pending'
+               CHECK (status IN ('pending', 'approved', 'rejected')),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.notes (
+  id         BIGSERIAL PRIMARY KEY,
+  user_id    UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  title      TEXT NOT NULL,
+  content    TEXT NOT NULL,
+  image_url  TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+
+-- ============================================================
+-- 2. FUNCTIONS & TRIGGERS
+--    Semua trigger di-drop dulu sebelum dibuat ulang.
+-- ============================================================
+
+-- Fungsi: auto-create profile saat register
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
+AS $$
+BEGIN
+  INSERT INTO public.profiles (id, username, email, birthdate, phone, created_at, updated_at)
+  VALUES (
+    NEW.id,
+    COALESCE(NEW.raw_user_meta_data->>'username', split_part(NEW.email, '@', 1)),
+    NEW.email,
+    NULLIF(NEW.raw_user_meta_data->>'birthdate', '')::date,
+    NEW.raw_user_meta_data->>'phone',
+    NOW(),
+    NOW()
+  )
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- Fungsi: auto-update updated_at
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+RETURNS TRIGGER LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_profiles_updated_at   ON public.profiles;
+DROP TRIGGER IF EXISTS trg_loker_updated_at      ON public.loker;
+DROP TRIGGER IF EXISTS trg_pelamar_updated_at    ON public.pelamar;
+DROP TRIGGER IF EXISTS trg_perusahaan_updated_at ON public.perusahaan;
+
+CREATE TRIGGER trg_profiles_updated_at
+  BEFORE UPDATE ON public.profiles
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+CREATE TRIGGER trg_loker_updated_at
+  BEFORE UPDATE ON public.loker
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+CREATE TRIGGER trg_pelamar_updated_at
+  BEFORE UPDATE ON public.pelamar
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+CREATE TRIGGER trg_perusahaan_updated_at
+  BEFORE UPDATE ON public.perusahaan
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+
+-- ============================================================
+-- 3. ROW LEVEL SECURITY
+--    Policy di-drop dulu agar aman dijalankan ulang.
+-- ============================================================
+
+-- profiles
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "profiles: user can select own"        ON public.profiles;
+DROP POLICY IF EXISTS "profiles: user can update own"        ON public.profiles;
+DROP POLICY IF EXISTS "profiles: authenticated can read all" ON public.profiles;
+CREATE POLICY "profiles: user can select own"
+  ON public.profiles FOR SELECT USING (auth.uid() = id);
+CREATE POLICY "profiles: user can update own"
+  ON public.profiles FOR UPDATE USING (auth.uid() = id);
+CREATE POLICY "profiles: authenticated can read all"
+  ON public.profiles FOR SELECT USING (auth.role() = 'authenticated');
+
+-- kategori
+ALTER TABLE public.kategori ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "kategori: public read"        ON public.kategori;
+DROP POLICY IF EXISTS "kategori: authenticated write" ON public.kategori;
+CREATE POLICY "kategori: public read"
+  ON public.kategori FOR SELECT USING (true);
+CREATE POLICY "kategori: authenticated write"
+  ON public.kategori FOR ALL USING (auth.role() = 'authenticated');
+
+-- loker
+ALTER TABLE public.loker ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "loker: public read"    ON public.loker;
+DROP POLICY IF EXISTS "loker: owner insert"   ON public.loker;
+DROP POLICY IF EXISTS "loker: owner modify"   ON public.loker;
+DROP POLICY IF EXISTS "loker: owner delete"   ON public.loker;
+CREATE POLICY "loker: public read"
+  ON public.loker FOR SELECT USING (true);
+CREATE POLICY "loker: owner insert"
+  ON public.loker FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "loker: owner modify"
+  ON public.loker FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "loker: owner delete"
+  ON public.loker FOR DELETE USING (auth.uid() = user_id);
+
+-- experience
+ALTER TABLE public.experience ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "experience: owner all"          ON public.experience;
+DROP POLICY IF EXISTS "experience: authenticated read" ON public.experience;
+CREATE POLICY "experience: owner all"
+  ON public.experience FOR ALL USING (auth.uid() = profile_id);
+CREATE POLICY "experience: authenticated read"
+  ON public.experience FOR SELECT USING (auth.role() = 'authenticated');
+
+-- education
+ALTER TABLE public.education ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "education: owner all"          ON public.education;
+DROP POLICY IF EXISTS "education: authenticated read" ON public.education;
+CREATE POLICY "education: owner all"
+  ON public.education FOR ALL USING (auth.uid() = profile_id);
+CREATE POLICY "education: authenticated read"
+  ON public.education FOR SELECT USING (auth.role() = 'authenticated');
+
+-- pelamar
+ALTER TABLE public.pelamar ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "pelamar: user read own"           ON public.pelamar;
+DROP POLICY IF EXISTS "pelamar: user insert"             ON public.pelamar;
+DROP POLICY IF EXISTS "pelamar: employer read via loker" ON public.pelamar;
+DROP POLICY IF EXISTS "pelamar: employer update status"  ON public.pelamar;
+CREATE POLICY "pelamar: user read own"
+  ON public.pelamar FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "pelamar: user insert"
+  ON public.pelamar FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "pelamar: employer read via loker"
+  ON public.pelamar FOR SELECT
+  USING (EXISTS (
+    SELECT 1 FROM public.loker
+    WHERE loker.id = pelamar.loker_id AND loker.user_id = auth.uid()
+  ));
+CREATE POLICY "pelamar: employer update status"
+  ON public.pelamar FOR UPDATE
+  USING (EXISTS (
+    SELECT 1 FROM public.loker
+    WHERE loker.id = pelamar.loker_id AND loker.user_id = auth.uid()
+  ));
+
+-- notifikasi
+ALTER TABLE public.notifikasi ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "notifikasi: user read own or global" ON public.notifikasi;
+DROP POLICY IF EXISTS "notifikasi: authenticated insert"    ON public.notifikasi;
+DROP POLICY IF EXISTS "notifikasi: owner delete"            ON public.notifikasi;
+CREATE POLICY "notifikasi: user read own or global"
+  ON public.notifikasi FOR SELECT
+  USING ((user_id IS NULL OR user_id = auth.uid()) AND COALESCE(admin_only, false) = false);
+CREATE POLICY "notifikasi: authenticated insert"
+  ON public.notifikasi FOR INSERT WITH CHECK (auth.role() = 'authenticated');
+CREATE POLICY "notifikasi: owner delete"
+  ON public.notifikasi FOR DELETE USING (user_id = auth.uid());
+
+-- perusahaan
+ALTER TABLE public.perusahaan ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "perusahaan: owner all"          ON public.perusahaan;
+DROP POLICY IF EXISTS "perusahaan: authenticated read" ON public.perusahaan;
+CREATE POLICY "perusahaan: owner all"
+  ON public.perusahaan FOR ALL USING (auth.uid() = user_id);
+CREATE POLICY "perusahaan: authenticated read"
+  ON public.perusahaan FOR SELECT USING (auth.role() = 'authenticated');
+
+-- notes
+ALTER TABLE public.notes ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "notes: user all" ON public.notes;
+CREATE POLICY "notes: user all"
+  ON public.notes FOR ALL USING (auth.uid() = user_id);
+
+
+-- ============================================================
+-- 4. STORAGE BUCKETS
+-- ============================================================
+INSERT INTO storage.buckets (id, name, public) VALUES ('avatars',       'avatars',       true) ON CONFLICT (id) DO NOTHING;
+INSERT INTO storage.buckets (id, name, public) VALUES ('loker-images',  'loker-images',  true) ON CONFLICT (id) DO NOTHING;
+INSERT INTO storage.buckets (id, name, public) VALUES ('pelamar',       'pelamar',       true) ON CONFLICT (id) DO NOTHING;
+INSERT INTO storage.buckets (id, name, public) VALUES ('company-logos', 'company-logos', true) ON CONFLICT (id) DO NOTHING;
+INSERT INTO storage.buckets (id, name, public) VALUES ('resumes',       'resumes',       true) ON CONFLICT (id) DO NOTHING;
+
+-- Storage policies (drop dulu supaya aman)
+DROP POLICY IF EXISTS "avatars: public read"               ON storage.objects;
+DROP POLICY IF EXISTS "avatars: user upload own"           ON storage.objects;
+DROP POLICY IF EXISTS "avatars: user update own"           ON storage.objects;
+DROP POLICY IF EXISTS "loker-images: public read"          ON storage.objects;
+DROP POLICY IF EXISTS "loker-images: authenticated upload" ON storage.objects;
+DROP POLICY IF EXISTS "loker-images: authenticated update" ON storage.objects;
+DROP POLICY IF EXISTS "loker-images: authenticated delete" ON storage.objects;
+DROP POLICY IF EXISTS "pelamar files: public read"         ON storage.objects;
+DROP POLICY IF EXISTS "pelamar files: authenticated upload" ON storage.objects;
+DROP POLICY IF EXISTS "company-logos: public read"         ON storage.objects;
+DROP POLICY IF EXISTS "company-logos: authenticated upload" ON storage.objects;
+DROP POLICY IF EXISTS "resumes: public read"               ON storage.objects;
+DROP POLICY IF EXISTS "resumes: authenticated upload"      ON storage.objects;
+
+CREATE POLICY "avatars: public read"
+  ON storage.objects FOR SELECT USING (bucket_id = 'avatars');
+CREATE POLICY "avatars: user upload own"
+  ON storage.objects FOR INSERT
+  WITH CHECK (bucket_id = 'avatars' AND auth.uid()::TEXT = (storage.foldername(name))[1]);
+CREATE POLICY "avatars: user update own"
+  ON storage.objects FOR UPDATE
+  USING (bucket_id = 'avatars' AND auth.uid()::TEXT = (storage.foldername(name))[1]);
+
+CREATE POLICY "loker-images: public read"
+  ON storage.objects FOR SELECT USING (bucket_id = 'loker-images');
+CREATE POLICY "loker-images: authenticated upload"
+  ON storage.objects FOR INSERT
+  WITH CHECK (bucket_id = 'loker-images' AND auth.role() = 'authenticated');
+CREATE POLICY "loker-images: authenticated update"
+  ON storage.objects FOR UPDATE
+  USING (bucket_id = 'loker-images' AND auth.role() = 'authenticated');
+CREATE POLICY "loker-images: authenticated delete"
+  ON storage.objects FOR DELETE
+  USING (bucket_id = 'loker-images' AND auth.role() = 'authenticated');
+
+CREATE POLICY "pelamar files: public read"
+  ON storage.objects FOR SELECT USING (bucket_id = 'pelamar');
+CREATE POLICY "pelamar files: authenticated upload"
+  ON storage.objects FOR INSERT
+  WITH CHECK (bucket_id = 'pelamar' AND auth.role() = 'authenticated');
+
+CREATE POLICY "company-logos: public read"
+  ON storage.objects FOR SELECT USING (bucket_id = 'company-logos');
+CREATE POLICY "company-logos: authenticated upload"
+  ON storage.objects FOR INSERT
+  WITH CHECK (bucket_id = 'company-logos' AND auth.role() = 'authenticated');
+
+CREATE POLICY "resumes: public read"
+  ON storage.objects FOR SELECT USING (bucket_id = 'resumes');
+CREATE POLICY "resumes: authenticated upload"
+  ON storage.objects FOR INSERT
+  WITH CHECK (bucket_id = 'resumes' AND auth.role() = 'authenticated');
+
+
+-- ============================================================
+-- 5. SEED DATA — Kategori default
+-- ============================================================
+INSERT INTO public.kategori (nama) VALUES
+  ('IT & Software'),
+  ('Design & Kreatif'),
+  ('Marketing'),
+  ('Finance'),
+  ('Engineering'),
+  ('Sales'),
+  ('HR'),
+  ('Pendidikan'),
+  ('Kesehatan'),
+  ('Lainnya')
+ON CONFLICT DO NOTHING;
+
+
+-- ============================================================
+-- SELESAI ✓
+-- Tabel  : profiles, kategori, loker, experience, education,
+--          pelamar, notifikasi, perusahaan, notes
+-- Bucket : avatars, loker-images, pelamar, company-logos, resumes
+-- ============================================================
